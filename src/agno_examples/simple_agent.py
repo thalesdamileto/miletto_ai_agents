@@ -1,7 +1,12 @@
-import os
+import sys
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Callable, Iterator, List, Optional
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
 
 from agno.agent import (
     Agent,
@@ -16,7 +21,7 @@ from agno.models.ollama import Ollama
 from agno.run.agent import IntermediateRunContentEvent
 from agno.tools.hackernews import HackerNewsTools
 
-DEFAULT_MODEL = os.getenv("DEFAULT_MODEL", "llama3.1")
+from settings import DEFAULT_MODEL
 
 agent = Agent(
     model=Ollama(id=DEFAULT_MODEL),

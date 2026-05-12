@@ -1,47 +1,58 @@
-1. Agente de "Sanidade" de Metadados e Qualidade (Data Observability)
-Em grandes plataformas de dados, garantir que o Schema e a qualidade dos dados seguem o padrão é um desafio constante.
+# miletto-ai-agents
 
-O Exercício: Crie um agente que recebe um schema de uma tabela Delta ou um conjunto de colunas via JSON e deve:
+Small experiments with [Agno](https://github.com/agno-agi/agno) agents in Python: tools, streaming, and session-scoped behavior. Longer-term agent ideas for data platforms live in [Projects.md](Projects.md).
 
-Verificar se as descrições das colunas são semanticamente corretas.
+## Requirements
 
-Sugerir testes de qualidade (Great Expectations ou Soda) baseados no nome e tipo da coluna (ex: se a coluna é score_fraude, sugerir um teste de range entre 0 e 1000).
+- Python 3.12+
+- [Ollama](https://ollama.com/) running locally, with the model you reference installed (for example `ollama pull llama3.1`)
 
-Identificar possíveis colunas de PII (dados sensíveis) que não estão devidamente tageadas.
+## Setup
 
-Stack Sugerida: Framework Agno (antigo Phidata), integração com DuckDB ou catálogos de metadados.
+Create a virtual environment and install the libraries listed in [`pyproject.toml`](pyproject.toml) under `[project] dependencies` (version ranges there are the source of truth). For example with pip:
 
-2. Agente Analista de Logs de Ingestão e Erros de Spark
-Logs de jobs Spark que falham podem ser densos e difíceis de interpretar para quem está no suporte de N1.
+```bash
+python -m venv .venv
+.venv/Scripts/python -m pip install -U pip
+.venv/Scripts/python -m pip install python-dotenv "agno>=2.6.5,<3" "ollama>=0.6.2,<0.7" "openai>=2.36,<3" "ddgs>=9.14.2,<10" "yfinance>=1.3,<2"
+```
 
-O Exercício: Desenvolver um agente capaz de ler um stack trace de erro do Spark (ex: Out of Memory, Broadcast Join failure ou Skewness detected).
+If you use Poetry, run `poetry install` from the repository root instead.
 
-O agente deve "entender" o erro e buscar em uma base de conhecimento (pode ser um RAG com a documentação interna ou StackOverflow) a solução.
+## Configuration
 
-Ele deve sugerir a alteração específica no spark-submit (ex: aumentar spark.sql.autoBroadcastJoinThreshold).
+| File | Role |
+|------|------|
+| [settings.py](settings.py) | Loads `.env` from the repository root and defines shared values (for example `DEFAULT_MODEL`). |
+| `.env` | Optional. Set `DEFAULT_MODEL` to the Ollama model id you use (for example `llama3.1`). |
 
-Foco: RAG (Retrieval-Augmented Generation) focado em logs técnicos.
+Examples prepend the repo root to `sys.path` so `from settings import DEFAULT_MODEL` works when you run a script by path under `src/agno_examples/`.
 
-3. Agente Investigador de Fraude "Human-in-the-Loop"
-Simular o workflow de um analista de fraude que precisa consolidar dados de várias fontes para tomar uma decisão.
+## Examples (`src/agno_examples/`)
 
-O Exercício: Crie um agente que atua como um "assistente de investigação".
+### `simple_agent.py`
 
-Ferramenta 1 (Tool Calling): O agente consulta uma API (simulada) para buscar o histórico de transações de um CPF.
+Demonstrates:
 
-Ferramenta 2: O agente consulta uma lista negra (Blacklist) ou um serviço de geolocalização de IP.
+- **Agent + Ollama + tools**: an agent using `Ollama` and `HackerNewsTools` to research a topic and answer in markdown.
+- **Dev vs production-style streaming**: `development_call_method()` uses `agent.print_response(..., stream=True)` for quick CLI output. `production_call_method()` uses `agent.run(..., stream=True)` and a small **`ProductionStreamHandler`** that walks typed Agno events (`RunContentEvent`, tool events, `RunCompletedEvent`, `RunErrorEvent`) so you can plug in your own callbacks (SSE, logging, persistence).
 
-Ação: O agente deve cruzar essas informações e redigir um parecer técnico explicando por que aquela transação é suspeita, em vez de apenas dar um score.
+Run from the repository root (adjust the interpreter path if needed):
 
-Desafio: Trabalhar com Tool Calling (funções que o agente chama para buscar dados externos).
+```bash
+.venv/Scripts/python src/agno_examples/simple_agent.py
+```
 
-4. Agente "Arquiteto" de Pipelines de Dados
-Para um Tech Lead, a governança e o design de novos fluxos de dados são cruciais.
+### `callable_factories_agents.py`
 
-O Exercício: Um agente que recebe um requisito de negócio em linguagem natural (ex: "Preciso de um pipeline que leia do Kafka as transações da ClearSale, faça um join com os dados cadastrais da Serasa no S3 e salve no Delta Lake em Silver").
+Shows a **callable tools factory**: `tools` is a function `(run_context: RunContext) -> list[...]` instead of a fixed list. The example switches between `YFinanceTools` and `DuckDuckGoTools` based on `session_state["role"]` (`"finance"` vs default `"general"`). Two `print_response` calls illustrate different roles in one script.
 
-O agente deve gerar o código PySpark base seguindo as melhores práticas da sua plataforma.
+Run:
 
-Ele deve listar as permissões de IAM/S3 necessárias para essa operação.
+```bash
+.venv/Scripts/python src/agno_examples/callable_factories_agents.py
+```
 
-Foco: Geração de código estruturado e validação de arquitetura.
+## Dependencies (high level)
+
+Agno, the `ollama` Python client, `python-dotenv`, and tool-related libraries used by the examples (`ddgs`, `yfinance`, etc.) are listed in [pyproject.toml](pyproject.toml).
