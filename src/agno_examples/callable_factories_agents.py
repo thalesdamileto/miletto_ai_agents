@@ -10,8 +10,14 @@ from agno.models.ollama import Ollama
 from agno.run import RunContext
 from agno.tools.duckduckgo import DuckDuckGoTools
 from agno.tools.yfinance import YFinanceTools
+from agno.utils.callables import clear_callable_cache
 
 from settings import DEFAULT_MODEL
+
+
+clear_callable_cache(team)                            # Clear all caches
+clear_callable_cache(team, kind="tools")              # Clear tools cache only
+clear_callable_cache(team, kind="tools", close=True)  # Clear and call .close() on cached resources
 
 def get_tools(run_context: RunContext):
     role = (run_context.session_state or {}).get("role", "general")
